@@ -1,0 +1,1896 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="color-scheme" content="dark"/>
+  <meta name="theme-color" content="#0A0714"/>
+  <title>LuckyJet • Signal Mini Web App</title>
+
+  <!-- Only external: Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      /* palette */
+      --bg0:#000000;
+      --bg1:#0B0716;
+      --bg2:#2A0A5E;
+
+      --txt: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.62);
+
+      --p:#8B00FF;      /* neon purple */
+      --p2:#6B2DFF;
+      --c:#00FFFF;      /* cyan */
+      --o:#FF4500;      /* flame */
+      --y:#FFB400;      /* yellow */
+      --g:#00FF7B;      /* win green */
+      --r:#FF2B2B;      /* loss red */
+
+      --stroke: rgba(255,255,255,.12);
+      --stroke2: rgba(255,255,255,.18);
+
+      --glass: rgba(255,255,255,.08);
+      --glass2: rgba(255,255,255,.12);
+
+      --shadow: 0 18px 60px rgba(0,0,0,.58);
+      --shadow2: 0 10px 30px rgba(0,0,0,.38);
+
+      --rad: 18px;
+      --rad2: 24px;
+
+      --ease: cubic-bezier(.2,.9,.15,1);
+
+      --botH: 70px;
+      --pad: 12px;
+
+      --font: "Montserrat", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: var(--font);
+      color: var(--txt);
+      background:
+        radial-gradient(1200px 700px at 35% 0%, rgba(139,0,255,.22), transparent 60%),
+        radial-gradient(900px 700px at 85% 0%, rgba(0,255,255,.10), transparent 62%),
+        radial-gradient(800px 520px at 50% 100%, rgba(255,180,0,.10), transparent 60%),
+        linear-gradient(180deg, var(--bg0), var(--bg1) 48%, var(--bg2));
+      overflow-x:hidden;
+    }
+
+    /* =========================
+       Background: stars + clouds
+    ========================== */
+    .bg{ position:fixed; inset:0; z-index:-10; }
+    #stars{ position:absolute; inset:0; width:100%; height:100%; opacity:.92; display:block; }
+    #sparks{ position:absolute; inset:0; width:100%; height:100%; opacity:1; display:block; pointer-events:none; }
+
+    .clouds{
+      position:absolute;
+      left:-12%; right:-12%;
+      bottom:-14%;
+      height: 40vh;
+      pointer-events:none;
+      opacity:.95;
+      background:
+        radial-gradient(45% 55% at 20% 40%, rgba(255,255,255,.10), transparent 60%),
+        radial-gradient(50% 65% at 55% 55%, rgba(255,255,255,.08), transparent 62%),
+        radial-gradient(45% 60% at 82% 45%, rgba(255,255,255,.09), transparent 62%),
+        linear-gradient(180deg, transparent, rgba(0,0,0,.28));
+      mix-blend-mode: screen;
+      filter: blur(1px);
+    }
+
+    .noise{
+      position:absolute; inset:0;
+      opacity:.06;
+      pointer-events:none;
+      background-image:url("data:image/svg+xml;utf8,\
+<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'>\
+<filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/></filter>\
+<rect width='180' height='180' filter='url(%23n)' opacity='.55'/>\
+</svg>");
+      background-size:180px 180px;
+      mix-blend-mode: overlay;
+    }
+
+    /* =========================
+       Shell
+    ========================== */
+    .wrap{
+      max-width: 560px; /* mobile-first */
+      margin: 0 auto;
+      padding: 14px var(--pad) calc(var(--botH) + 26px + env(safe-area-inset-bottom));
+    }
+
+    .glass{
+      background: linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.06));
+      border: 1px solid var(--stroke);
+      border-radius: var(--rad2);
+      box-shadow: var(--shadow2);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .panel{
+      border: 1px solid var(--stroke);
+      background: rgba(0,0,0,.18);
+      border-radius: var(--rad2);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.04);
+    }
+
+    .gstroke{
+      position:relative;
+      overflow:hidden;
+    }
+    .gstroke::before{
+      content:"";
+      position:absolute; inset:-1px;
+      border-radius: inherit;
+      padding:1px;
+      background: linear-gradient(90deg, rgba(139,0,255,.70), rgba(0,255,255,.40), rgba(255,180,0,.24));
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity:.70;
+      pointer-events:none;
+    }
+
+    /* =========================
+       Top bar (like screenshot)
+    ========================== */
+    .topbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding: 10px 10px;
+      border-radius: 20px;
+    }
+    .brand{
+      font-weight: 900;
+      letter-spacing:.6px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,.88);
+      font-size: 15px;
+      user-select:none;
+    }
+
+    .topRight{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      min-width: 240px;
+      justify-content:flex-end;
+    }
+
+    .iconBtn{
+      width: 38px; height: 34px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+      display:grid; place-items:center;
+      cursor:pointer;
+      transition: transform .16s var(--ease), background .2s var(--ease), box-shadow .2s var(--ease);
+      user-select:none;
+      position:relative;
+      overflow:hidden;
+      color: rgba(255,255,255,.86);
+      font-weight: 900;
+    }
+    .iconBtn:hover{ transform: translateY(-1px); background: rgba(255,255,255,.06); }
+    .iconBtn:active{ transform: translateY(0) scale(.99); }
+
+    .balancePill{
+      display:flex; align-items:center; gap:10px;
+      padding: 9px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.04);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing:.2px;
+      white-space:nowrap;
+    }
+    .walletDot{
+      width: 10px; height:10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(139,0,255,.9), rgba(0,255,255,.55));
+      box-shadow: 0 0 14px rgba(139,0,255,.25);
+    }
+
+    /* =========================
+       Chips row (multipliers)
+    ========================== */
+    .chipsRow{
+      display:flex;
+      gap:10px;
+      overflow:auto;
+      padding: 10px 2px 2px;
+      margin: 10px 0 12px;
+      scrollbar-width:none;
+    }
+    .chipsRow::-webkit-scrollbar{ display:none; }
+
+    .chip{
+      flex:0 0 auto;
+      min-width: 74px;
+      text-align:center;
+      padding: 9px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.16);
+      color: rgba(255,255,255,.78);
+      font-weight: 900;
+      letter-spacing:.2px;
+      position:relative;
+      overflow:hidden;
+      user-select:none;
+    }
+    .chip.dim{ opacity:.55; }
+    .chip.hot{
+      color: rgba(255,255,255,.92);
+      border-color: rgba(0,255,255,.18);
+      background: linear-gradient(90deg, rgba(139,0,255,.22), rgba(0,255,255,.10));
+      box-shadow: 0 0 0 6px rgba(139,0,255,.08);
+    }
+    .chip::after{
+      content:"";
+      position:absolute; inset:0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.14), transparent);
+      transform: translateX(-120%);
+      animation: shimmer 2.8s var(--ease) infinite;
+      opacity:.35;
+      pointer-events:none;
+    }
+    @keyframes shimmer{
+      0%{ transform: translateX(-120%); }
+      60%{ transform: translateX(140%); }
+      100%{ transform: translateX(140%); }
+    }
+
+    /* =========================
+       Pages (SPA)
+    ========================== */
+    .page{ display:none; }
+    .page.active{ display:block; }
+
+    /* =========================
+       Main card (Home) like screenshot
+    ========================== */
+    .mainCard{
+      padding: 14px;
+      border-radius: 24px;
+    }
+
+    .waitCard{
+      padding: 16px;
+      border-radius: 24px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18);
+      position:relative;
+      overflow:hidden;
+    }
+
+    /* character (placeholder) */
+    .characterWrap{
+      position:absolute;
+      right: 10px;
+      top: 10px;
+      width: 108px;
+      height: 108px;
+      pointer-events:none;
+      opacity:.96;
+      filter: drop-shadow(0 18px 22px rgba(0,0,0,.55));
+    }
+    #character{
+      width:100%;
+      height:100%;
+      object-fit: contain;
+      transform-origin: 50% 70%;
+      animation: fly 2.6s var(--ease) infinite;
+    }
+    @keyframes fly{
+      0%{ transform: translateY(2px) rotate(-2deg) }
+      50%{ transform: translateY(-10px) rotate(2deg) }
+      100%{ transform: translateY(2px) rotate(-2deg) }
+    }
+    .trail{
+      position:absolute;
+      left: 50%;
+      top: 74%;
+      width: 14px; height: 46px;
+      transform: translateX(-50%);
+      border-radius: 999px;
+      background: radial-gradient(circle at 50% 20%, rgba(255,255,255,.22), transparent 55%),
+                  linear-gradient(180deg, rgba(255,180,0,.95), rgba(255,69,0,.78), rgba(255,0,0,.00));
+      opacity:.85;
+      animation: flame 1.2s var(--ease) infinite;
+      mix-blend-mode: screen;
+    }
+    @keyframes flame{
+      0%{ transform: translateX(-50%) scaleY(.92); opacity:.65 }
+      50%{ transform: translateX(-50%) scaleY(1.08); opacity:.95 }
+      100%{ transform: translateX(-50%) scaleY(.92); opacity:.65 }
+    }
+
+    /* center icon / ring */
+    .centerIcon{
+      width: 84px; height: 84px;
+      margin: 0 auto 10px;
+      display:grid; place-items:center;
+      position:relative;
+      filter: drop-shadow(0 18px 22px rgba(0,0,0,.55));
+    }
+    .ring{
+      position:absolute; inset:0;
+      border-radius: 999px;
+      border: 2px solid rgba(139,0,255,.55);
+      border-left-color: rgba(0,255,255,.45);
+      border-top-color: rgba(255,255,255,.14);
+      animation: rot 1.4s linear infinite;
+      opacity:.95;
+    }
+    @keyframes rot{ to{ transform: rotate(360deg);} }
+
+    .centerIcon svg{ width:42px; height:42px; opacity:.92; }
+
+    .title{
+      text-align:center;
+      font-weight: 900;
+      letter-spacing: .9px;
+      text-transform: uppercase;
+      line-height: 1.15;
+      font-size: 18px;
+      margin: 0;
+    }
+
+    .signalBig{
+      text-align:center;
+      margin-top: 6px;
+      font-weight: 900;
+      font-size: 34px;
+      letter-spacing:.2px;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(90deg, rgba(255,180,0,.95), rgba(0,255,255,.70));
+      -webkit-background-clip:text;
+      background-clip:text;
+      color: transparent;
+      text-shadow: 0 0 22px rgba(139,0,255,.18);
+      display:none;
+    }
+    .signalBig.show{ display:block; }
+
+    .progress{
+      margin-top: 12px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.10);
+      border: 1px solid rgba(255,255,255,.10);
+      overflow:hidden;
+    }
+    .bar{
+      height: 100%;
+      width: 42%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(139,0,255,.95), rgba(0,255,255,.65));
+      box-shadow: 0 0 18px rgba(139,0,255,.28);
+      animation: bar 2.6s var(--ease) infinite;
+    }
+    @keyframes bar{
+      0%{ transform: translateX(-40%); width: 35%; }
+      50%{ transform: translateX(40%); width: 55%; }
+      100%{ transform: translateX(140%); width: 35%; }
+    }
+
+    .miniStatus{
+      margin-top: 10px;
+      display:flex;
+      gap:10px;
+      justify-content:center;
+      flex-wrap:wrap;
+      color: rgba(255,255,255,.66);
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing:.25px;
+    }
+    .badge{
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+    }
+    .badge b{ color: rgba(0,255,255,.85); }
+
+    /* =========================
+       Bet panels (2 blocks like screenshot)
+    ========================== */
+    .bets{ margin-top: 12px; display:grid; gap: 12px; }
+
+    .betBox{
+      padding: 12px;
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.16);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.04);
+    }
+
+    .toggles{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:space-between;
+      margin-bottom: 10px;
+    }
+    .tog{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      padding: 10px 12px;
+      border-radius: 16px;
+      font-weight: 800;
+      color: rgba(255,255,255,.78);
+      letter-spacing:.2px;
+      user-select:none;
+      flex:1;
+      min-height: 40px;
+    }
+    .xPill{
+      flex:0 0 auto;
+      min-width: 78px;
+      text-align:center;
+      padding: 10px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      font-weight: 900;
+      color: rgba(255,255,255,.86);
+      font-variant-numeric: tabular-nums;
+      min-height: 40px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .betRow{
+      display:grid;
+      grid-template-columns: 1fr 1.05fr;
+      gap: 10px;
+      align-items:stretch;
+    }
+
+    .amountPanel{
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.16);
+      padding: 10px;
+      display:grid;
+      gap: 10px;
+    }
+    .amountTop{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+    }
+    .qtyBtn{
+      width: 50px; height: 44px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+      color: rgba(255,255,255,.9);
+      font-weight: 900;
+      font-size: 18px;
+      cursor:pointer;
+      transition: transform .16s var(--ease), background .2s var(--ease);
+      position:relative;
+      overflow:hidden;
+    }
+    .qtyBtn:hover{ transform: translateY(-1px); background: rgba(255,255,255,.06); }
+    .qtyBtn:active{ transform: translateY(0) scale(.99); }
+
+    .amount{
+      flex:1;
+      height: 44px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-weight: 900;
+      font-size: 18px;
+      letter-spacing:.35px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .quick{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      justify-content:space-between;
+    }
+    .qbtn{
+      flex:1;
+      min-width: 64px;
+      padding: 8px 10px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      color: rgba(255,255,255,.68);
+      font-weight: 900;
+      cursor:pointer;
+      transition: transform .16s var(--ease), background .2s var(--ease);
+      position:relative;
+      overflow:hidden;
+      text-align:center;
+    }
+    .qbtn:hover{ transform: translateY(-1px); background: rgba(255,255,255,.07); }
+    .qbtn:active{ transform: translateY(0) scale(.99); }
+
+    .actionPanel{
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.16);
+      padding: 10px;
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      gap:10px;
+    }
+
+    .cta{
+      height: 58px;
+      border-radius: 18px;
+      border: none;
+      cursor:pointer;
+      font-weight: 900;
+      letter-spacing:.9px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,.92);
+      background: linear-gradient(90deg, rgba(139,0,255,.95), rgba(107,45,255,.80));
+      box-shadow: 0 0 0 6px rgba(139,0,255,.10), 0 16px 32px rgba(0,0,0,.45);
+      transition: transform .16s var(--ease), filter .2s var(--ease);
+      position:relative;
+      overflow:hidden;
+    }
+    .cta:hover{ transform: translateY(-1px); filter: brightness(1.05); }
+    .cta:active{ transform: translateY(0) scale(.99); }
+    .cta:focus{ outline: none; box-shadow: 0 0 0 6px rgba(0,255,255,.10), 0 16px 32px rgba(0,0,0,.45); }
+
+    .cta.alt{
+      background: linear-gradient(90deg, rgba(0,255,255,.70), rgba(139,0,255,.85));
+      box-shadow: 0 0 0 6px rgba(0,255,255,.08), 0 16px 32px rgba(0,0,0,.45);
+    }
+    .cta::after{
+      content:"";
+      position:absolute; inset:-40% -20%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.22), transparent 55%);
+      transform: rotate(18deg);
+      opacity:.35;
+      animation: sheen 3.4s var(--ease) infinite;
+      pointer-events:none;
+    }
+    @keyframes sheen{
+      0%{ transform: translateX(-10%) rotate(18deg); opacity:.18 }
+      50%{ transform: translateX(80%) rotate(18deg); opacity:.30 }
+      100%{ transform: translateX(140%) rotate(18deg); opacity:.18 }
+    }
+
+    .miniLine{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      color: rgba(255,255,255,.62);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing:.25px;
+      font-size: 11px;
+      padding: 0 4px;
+    }
+    .miniLine b{ color: rgba(0,255,255,.82); }
+
+    /* =========================
+       Secondary pages (Signals/Stats/Chat/Settings)
+    ========================== */
+    .pageCard{
+      padding: 14px;
+      border-radius: 24px;
+    }
+    .pageHead{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom: 10px;
+    }
+    .pageTitle{
+      font-weight: 900;
+      letter-spacing: .9px;
+      text-transform: uppercase;
+      font-size: 13px;
+      color: rgba(255,255,255,.86);
+      user-select:none;
+    }
+
+    .list{
+      display:grid;
+      gap: 10px;
+    }
+    .item{
+      padding: 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.16);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .left{
+      display:flex; flex-direction:column; gap:4px;
+      min-width:0;
+    }
+    .tag{
+      font-size: 11px;
+      color: rgba(255,255,255,.62);
+      font-weight: 800;
+      letter-spacing:.2px;
+      text-transform: uppercase;
+    }
+    .x{
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing:.35px;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(90deg, rgba(255,180,0,.95), rgba(0,255,255,.72));
+      -webkit-background-clip:text;
+      background-clip:text;
+      color: transparent;
+      white-space:nowrap;
+    }
+    .btn{
+      padding: 10px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.05);
+      color: rgba(255,255,255,.9);
+      font-weight: 900;
+      cursor:pointer;
+      transition: transform .16s var(--ease), background .2s var(--ease);
+      position:relative;
+      overflow:hidden;
+      text-transform: uppercase;
+      letter-spacing:.25px;
+      font-size: 12px;
+      user-select:none;
+    }
+    .btn:hover{ transform: translateY(-1px); background: rgba(255,255,255,.08); }
+    .btn:active{ transform: translateY(0) scale(.99); }
+
+    /* chart */
+    #chart{
+      width:100%;
+      height: 200px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.16);
+      display:block;
+    }
+
+    /* chat */
+    .chatLog{
+      height: 320px;
+      overflow:auto;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.16);
+      padding: 12px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .bubble{
+      max-width: 78%;
+      padding: 10px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.06);
+      color: rgba(255,255,255,.88);
+      font-weight: 700;
+      letter-spacing:.2px;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.03);
+    }
+    .bubble.me{
+      align-self:flex-end;
+      background: linear-gradient(90deg, rgba(139,0,255,.22), rgba(0,255,255,.14));
+      border-color: rgba(0,255,255,.18);
+    }
+    .chatInputRow{
+      display:flex;
+      gap:10px;
+      margin-top: 10px;
+    }
+    .chatInput{
+      flex:1;
+      height: 48px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+      color: rgba(255,255,255,.9);
+      font-weight: 800;
+      padding: 0 12px;
+      outline:none;
+    }
+
+    /* settings switches */
+    .settingRow{
+      padding: 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.16);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      font-weight: 900;
+      letter-spacing:.25px;
+      text-transform: uppercase;
+      font-size: 12px;
+      color: rgba(255,255,255,.86);
+      user-select:none;
+    }
+    .switch{
+      width: 54px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.08);
+      position:relative;
+      cursor:pointer;
+      transition: background .2s var(--ease), border-color .2s var(--ease);
+    }
+    .switch::after{
+      content:"";
+      position:absolute;
+      top: 3px; left: 3px;
+      width: 24px; height: 24px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.92);
+      box-shadow: 0 12px 18px rgba(0,0,0,.35);
+      transition: transform .22s var(--ease);
+    }
+    .switch.on{
+      background: linear-gradient(90deg, rgba(139,0,255,.65), rgba(0,255,255,.30));
+      border-color: rgba(0,255,255,.22);
+    }
+    .switch.on::after{ transform: translateX(24px); }
+
+    /* =========================
+       Bottom bar (like screenshot)
+    ========================== */
+    .bottomBar{
+      position:fixed;
+      left: 0; right: 0;
+      bottom: 0;
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.38) 28%, rgba(0,0,0,.68));
+      z-index: 50;
+    }
+    .bottomIn{
+      max-width: 560px;
+      margin: 0 auto;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 12px;
+      height: var(--botH);
+    }
+
+    .bbLeft{
+      display:flex; align-items:center; gap:8px;
+      color: rgba(255,255,255,.86);
+      font-weight: 900;
+      user-select:none;
+      cursor:pointer;
+    }
+    .bbLeft span{ opacity:.9; }
+
+    .bbMid{
+      color: rgba(255,255,255,.86);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing:.2px;
+      user-select:none;
+      white-space:nowrap;
+    }
+
+    .depositBtn{
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(34,255,122,.26);
+      background: rgba(34,255,122,.16);
+      color: rgba(34,255,122,.95);
+      font-weight: 900;
+      cursor:pointer;
+      transition: transform .16s var(--ease), background .2s var(--ease);
+      user-select:none;
+      white-space:nowrap;
+    }
+    .depositBtn:hover{ transform: translateY(-1px); background: rgba(34,255,122,.22); }
+    .depositBtn:active{ transform: translateY(0) scale(.99); }
+
+    /* =========================
+       Sheet menu (routes)
+    ========================== */
+    .sheetOverlay{
+      position:fixed; inset:0;
+      background: rgba(0,0,0,.55);
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .18s var(--ease);
+      z-index: 80;
+    }
+    .sheetOverlay.on{
+      opacity:1;
+      pointer-events:auto;
+    }
+    .sheet{
+      position:absolute;
+      left: 12px; right: 12px;
+      bottom: calc(var(--botH) + 18px + env(safe-area-inset-bottom));
+      max-width: 560px;
+      margin: 0 auto;
+      transform: translateY(14px) scale(.98);
+      opacity:0;
+      transition: transform .18s var(--ease), opacity .18s var(--ease);
+      border-radius: 22px;
+      overflow:hidden;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(15,10,30,.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 22px 70px rgba(0,0,0,.68);
+    }
+    .sheetOverlay.on .sheet{
+      transform: translateY(0) scale(1);
+      opacity:1;
+    }
+    .sheetHead{
+      padding: 12px 14px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      font-weight: 900;
+      letter-spacing:.8px;
+      text-transform: uppercase;
+      font-size: 12px;
+      color: rgba(255,255,255,.86);
+      user-select:none;
+    }
+    .sheetClose{
+      width: 36px; height: 32px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+      color: rgba(255,255,255,.85);
+      cursor:pointer;
+      position:relative;
+      overflow:hidden;
+      font-weight: 900;
+    }
+    .sheetBody{ padding: 12px; display:grid; gap:10px; }
+    .sheetBtn{
+      padding: 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18);
+      color: rgba(255,255,255,.86);
+      font-weight: 900;
+      letter-spacing:.2px;
+      text-transform: uppercase;
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      position:relative;
+      overflow:hidden;
+      user-select:none;
+    }
+    .sheetBtn b{ color: rgba(0,255,255,.82); }
+    .sheetBtn:active{ transform: scale(.99); }
+
+    .sheetInfo{
+      padding: 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      color: rgba(255,255,255,.70);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing:.25px;
+      font-size: 11px;
+      line-height: 1.35;
+      user-select:none;
+    }
+    .sheetInfo .row{ display:flex; justify-content:space-between; gap:10px; }
+    .sheetInfo .row span:last-child{ color: rgba(0,255,255,.85); }
+
+    /* =========================
+       Toast
+    ========================== */
+    .toast{
+      position:fixed;
+      left:50%;
+      bottom: calc(var(--botH) + 18px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(10px);
+      width: min(560px, calc(100% - 24px));
+      opacity: 0;
+      pointer-events:none;
+      transition: opacity .18s var(--ease), transform .18s var(--ease);
+      z-index: 90;
+    }
+    .toast.on{
+      opacity:1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toastIn{
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.60);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 20px 70px rgba(0,0,0,.65);
+      padding: 12px 14px;
+      font-weight: 900;
+      letter-spacing:.25px;
+      text-transform: uppercase;
+      font-size: 12px;
+      color: rgba(255,255,255,.82);
+      display:flex; justify-content:space-between; gap:10px;
+      user-select:none;
+    }
+    .toastIn b{ color: rgba(0,255,255,.88); }
+
+    /* =========================
+       Ripple
+    ========================== */
+    .ripple{
+      position:absolute;
+      border-radius: 999px;
+      transform: translate(-50%,-50%);
+      pointer-events:none;
+      background: radial-gradient(circle, rgba(255,255,255,.22), rgba(255,255,255,0) 60%);
+      width: 10px; height: 10px;
+      animation: ripple .7s var(--ease) forwards;
+      mix-blend-mode: screen;
+    }
+    @keyframes ripple{
+      from{ opacity:.9; transform: translate(-50%,-50%) scale(1); }
+      to{ opacity:0; transform: translate(-50%,-50%) scale(18); }
+    }
+
+    /* desktop: чуть шире сетки */
+    @media (min-width: 900px){
+      .wrap{ max-width: 760px; }
+      .bottomIn{ max-width: 760px; }
+      .sheet{ max-width: 760px; }
+    }
+
+    @media (prefers-reduced-motion: reduce){
+      *{ animation:none !important; transition:none !important; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="bg" aria-hidden="true">
+    <canvas id="stars"></canvas>
+    <canvas id="sparks"></canvas>
+    <div class="clouds"></div>
+    <div class="noise"></div>
+  </div>
+
+  <div class="wrap">
+    <!-- TOP -->
+    <div class="topbar glass gstroke">
+      <div class="brand">LUCKYJET</div>
+      <div class="topRight">
+        <button class="iconBtn" id="btnHelp" data-ripple title="Info" aria-label="info">?</button>
+        <div class="balancePill" title="Balance">
+          <span class="walletDot" aria-hidden="true"></span>
+          <span id="balance">27 799,39 ₽</span>
+        </div>
+        <button class="iconBtn" id="btnMenuTop" data-ripple title="Menu" aria-label="menu">⋮</button>
+      </div>
+    </div>
+
+    <!-- CHIPS -->
+    <div class="chipsRow" id="chips"></div>
+
+    <!-- PAGES -->
+    <section class="page active" id="page-home">
+      <div class="mainCard glass gstroke">
+        <div class="waitCard panel">
+          <div class="characterWrap" aria-hidden="true">
+            <div class="trail"></div>
+            <img id="character" src="placeholder-character.png" alt="Lucky Jet Character">
+          </div>
+
+          <div class="centerIcon" aria-hidden="true">
+            <div class="ring"></div>
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M7 8h10v12H7V8Z" stroke="rgba(255,255,255,.78)" stroke-width="1.6"/>
+              <path d="M5 8h14" stroke="rgba(0,255,255,.55)" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M12 8v12" stroke="rgba(139,0,255,.55)" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M10 6c0-1.1.9-2 2-2s2 .9 2 2" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <h1 class="title" id="mainTitle">ОЖИДАНИЕ<br>СЛЕДУЮЩЕГО РАУНДА</h1>
+          <div class="signalBig" id="signalBig">x—</div>
+
+          <div class="progress"><div class="bar"></div></div>
+
+          <div class="miniStatus">
+            <div class="badge">ID: <b id="uid">—</b></div>
+            <div class="badge">ОСТАЛОСЬ: <b id="remain">—</b></div>
+            <div class="badge">SUB: <b id="sub">—</b></div>
+          </div>
+        </div>
+
+        <div class="bets">
+          <div class="betBox">
+            <div class="toggles">
+              <div class="tog">Автоставка</div>
+              <div class="tog">Автовывод</div>
+              <div class="xPill">x <span id="autoX1">2.00</span></div>
+            </div>
+
+            <div class="betRow">
+              <div class="amountPanel">
+                <div class="amountTop">
+                  <button class="qtyBtn" data-ripple data-step="-100" data-target="amt1">–</button>
+                  <div class="amount" id="amt1">2700</div>
+                  <button class="qtyBtn" data-ripple data-step="100" data-target="amt1">+</button>
+                </div>
+
+                <div class="quick">
+                  <button class="qbtn" data-ripple data-add="50" data-target="amt1">+50</button>
+                  <button class="qbtn" data-ripple data-add="100" data-target="amt1">+100</button>
+                  <button class="qbtn" data-ripple data-add="200" data-target="amt1">+200</button>
+                  <button class="qbtn" data-ripple data-add="500" data-target="amt1">+500</button>
+                </div>
+              </div>
+
+              <div class="actionPanel">
+                <button class="cta" id="btnSignal" data-ripple>СИГНАЛ</button>
+                <div class="miniLine"><span>СТАТУС</span><b id="sigStatus">READY</b></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="betBox">
+            <div class="toggles">
+              <div class="tog">Автоставка</div>
+              <div class="tog">Автовывод</div>
+              <div class="xPill">x <span id="autoX2">2.00</span></div>
+            </div>
+
+            <div class="betRow">
+              <div class="amountPanel">
+                <div class="amountTop">
+                  <button class="qtyBtn" data-ripple data-step="-100" data-target="amt2">–</button>
+                  <div class="amount" id="amt2">5400</div>
+                  <button class="qtyBtn" data-ripple data-step="100" data-target="amt2">+</button>
+                </div>
+
+                <div class="quick">
+                  <button class="qbtn" data-ripple data-add="50" data-target="amt2">+50</button>
+                  <button class="qbtn" data-ripple data-add="100" data-target="amt2">+100</button>
+                  <button class="qbtn" data-ripple data-add="200" data-target="amt2">+200</button>
+                  <button class="qbtn" data-ripple data-add="500" data-target="amt2">+500</button>
+                </div>
+              </div>
+
+              <div class="actionPanel">
+                <button class="cta alt" id="btnStatus" data-ripple>СТАТУС</button>
+                <div class="miniLine"><span>USED</span><b id="used">—</b></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <section class="page" id="page-signals">
+      <div class="pageCard glass gstroke">
+        <div class="pageHead">
+          <div class="pageTitle">СИГНАЛЫ</div>
+          <button class="btn" id="btnGetSignal2" data-ripple>GET</button>
+        </div>
+        <div class="list" id="signalsList"></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-stats">
+      <div class="pageCard glass gstroke">
+        <div class="pageHead">
+          <div class="pageTitle">СТАТИСТИКА</div>
+          <button class="btn" id="btnRedraw" data-ripple>REFRESH</button>
+        </div>
+        <canvas id="chart"></canvas>
+        <div style="height:10px"></div>
+        <div class="list" id="statsList"></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-chat">
+      <div class="pageCard glass gstroke">
+        <div class="pageHead">
+          <div class="pageTitle">ЧАТ</div>
+          <button class="btn" id="btnClearChat" data-ripple>CLEAR</button>
+        </div>
+
+        <div class="chatLog" id="chatLog"></div>
+
+        <div class="chatInputRow">
+          <input class="chatInput" id="chatInput" placeholder="Сообщение" />
+          <button class="btn" id="btnSend" data-ripple>SEND</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-settings">
+      <div class="pageCard glass gstroke">
+        <div class="pageHead">
+          <div class="pageTitle">НАСТРОЙКИ</div>
+          <button class="btn" id="btnReset" data-ripple>RESET</button>
+        </div>
+
+        <div class="settingRow">
+          <span>НЕОН</span>
+          <div class="switch on" id="swNeon" role="switch" aria-checked="true"></div>
+        </div>
+        <div class="settingRow">
+          <span>ЗВЁЗДЫ</span>
+          <div class="switch on" id="swStars" role="switch" aria-checked="true"></div>
+        </div>
+        <div class="settingRow">
+          <span>ОБЛАКА</span>
+          <div class="switch on" id="swClouds" role="switch" aria-checked="true"></div>
+        </div>
+        <div class="settingRow">
+          <span>HAPTIC</span>
+          <div class="switch on" id="swHaptic" role="switch" aria-checked="true"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Bottom bar -->
+  <div class="bottomBar">
+    <div class="bottomIn">
+      <div class="bbLeft" id="btnBack" title="Назад">
+        <span>‹</span><span>Назад</span>
+      </div>
+
+      <div class="bbMid" id="bbBalance">27 799,39 ₽</div>
+
+      <button class="depositBtn" id="btnDeposit">Пополнить</button>
+
+      <button class="iconBtn" id="btnMenu" data-ripple title="Menu" aria-label="menu">≡</button>
+    </div>
+  </div>
+
+  <!-- Sheet menu -->
+  <div class="sheetOverlay" id="sheetOverlay" aria-hidden="true">
+    <div class="sheet">
+      <div class="sheetHead">
+        <div>МЕНЮ</div>
+        <button class="sheetClose" id="sheetClose" data-ripple>✕</button>
+      </div>
+
+      <div class="sheetBody">
+        <button class="sheetBtn" data-ripple data-route="#home">Главная <b>HOME</b><span>›</span></button>
+        <button class="sheetBtn" data-ripple data-route="#signals">Сигналы <b>SIGNALS</b><span>›</span></button>
+        <button class="sheetBtn" data-ripple data-route="#stats">Статистика <b>STATS</b><span>›</span></button>
+        <button class="sheetBtn" data-ripple data-route="#chat">Чат <b>CHAT</b><span>›</span></button>
+        <button class="sheetBtn" data-ripple data-route="#settings">Настройки <b>SET</b><span>›</span></button>
+
+        <button class="sheetBtn" id="mCopyId" data-ripple>
+          Скопировать <b>ID</b><span>⧉</span>
+        </button>
+
+        <button class="sheetBtn" id="mSupport" data-ripple>
+          Поддержка <b>HELP</b><span>›</span>
+        </button>
+
+        <div class="sheetInfo" id="sheetInfo">
+          <div class="row"><span>ID</span><span id="infoUid">—</span></div>
+          <div class="row"><span>LIMIT</span><span id="infoLimit">—</span></div>
+          <div class="row"><span>USED</span><span id="infoUsed">—</span></div>
+          <div class="row"><span>SUB</span><span id="infoSub">—</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true">
+    <div class="toastIn"><span id="toastL">OK</span><b id="toastR">—</b></div>
+  </div>
+
+  <script>
+    /* =====================
+      Utils
+    ===================== */
+    const $ = (id) => document.getElementById(id);
+    const clamp = (n,a,b) => Math.max(a, Math.min(b, n));
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    function fmtMoney(n){
+      try{
+        return new Intl.NumberFormat("ru-RU", {maximumFractionDigits:2}).format(n) + " ₽";
+      }catch{
+        return String(n) + " ₽";
+      }
+    }
+
+    /* =====================
+      Ripple
+    ===================== */
+    function addRipple(e){
+      const el = e.currentTarget;
+      const rect = el.getBoundingClientRect();
+      const x = (e.clientX ?? (e.touches?.[0]?.clientX || 0)) - rect.left;
+      const y = (e.clientY ?? (e.touches?.[0]?.clientY || 0)) - rect.top;
+      const r = document.createElement("span");
+      r.className = "ripple";
+      r.style.left = x + "px";
+      r.style.top = y + "px";
+      el.appendChild(r);
+      setTimeout(() => r.remove(), 720);
+    }
+    function bindRipples(){
+      document.querySelectorAll("[data-ripple]").forEach(el => {
+        el.removeEventListener("pointerdown", addRipple);
+        el.addEventListener("pointerdown", addRipple, {passive:true});
+      });
+    }
+
+    /* =====================
+      Toast
+    ===================== */
+    let toastT = null;
+    function toast(l, r){
+      $("toastL").textContent = l;
+      $("toastR").textContent = r;
+      $("toast").classList.add("on");
+      clearTimeout(toastT);
+      toastT = setTimeout(() => $("toast").classList.remove("on"), 2200);
+    }
+
+    /* =====================
+      Telegram ID (auto) + fallback ?id=
+    ===================== */
+    function getTelegramId(){
+      // Telegram WebApp (если внутри TG)
+      const tg = window.Telegram?.WebApp;
+      const tid = tg?.initDataUnsafe?.user?.id;
+      if(tid) return String(tid);
+
+      // query param ?id=
+      const u = new URL(location.href);
+      const pid = u.searchParams.get("id");
+      if(pid) return String(pid);
+
+      return "";
+    }
+
+    /* =====================
+      API
+      (Signal bot endpoints in твоём проекте)
+      /api/bot/signal/<id>
+      /api/bot/signal_status/<id>
+    ===================== */
+    async function apiGetSignal(uid){
+      const res = await fetch(`/api/bot/signal/${encodeURIComponent(uid)}`, {method:"GET"});
+      if(!res.ok) throw new Error("signal http " + res.status);
+      const data = await res.json();
+      // ожидаем { ok: true, game: { multiplier: <float|string>, id: ... } }
+      const m = Number(data?.game?.multiplier);
+      if(!isFinite(m) || m <= 0) throw new Error("bad multiplier");
+      return m;
+    }
+
+    async function apiGetStatus(uid){
+      const res = await fetch(`/api/bot/signal_status/${encodeURIComponent(uid)}`, {method:"GET"});
+      if(!res.ok) throw new Error("status http " + res.status);
+      const data = await res.json();
+      // ожидаем { ok:true, status:{ used_signals:..., signals_available:..., subscription_active:... } } или похожее
+      const st = data?.status || data;
+      return {
+        used: Number(st?.used_signals ?? st?.used ?? 0),
+        limit: Number(st?.signals_available ?? st?.limit ?? 0),
+        sub: Boolean(st?.subscription_active ?? st?.sub ?? false)
+      };
+    }
+
+    /* =====================
+      Mock (если API не доступен)
+    ===================== */
+    function mockSignal(){
+      // похоже на краш: чаще 1.1-2.6, иногда 3-6, редко 10+
+      const r = Math.random();
+      if(r < 0.72) return +(1.10 + Math.random()*1.6).toFixed(2);
+      if(r < 0.95) return +(2.20 + Math.random()*3.4).toFixed(2);
+      return +(6.00 + Math.random()*10.0).toFixed(2);
+    }
+    function mockStatus(){
+      const limit = 5 + Math.floor(Math.random()*10);
+      const used = Math.floor(Math.random()*Math.min(limit, 7));
+      const sub = Math.random() > 0.35;
+      return {used, limit, sub};
+    }
+
+    /* =====================
+      State
+    ===================== */
+    const state = {
+      uid: "",
+      neon: true,
+      stars: true,
+      clouds: true,
+      haptic: true,
+
+      balance: 27799.39,
+
+      // history multipliers
+      hist: [] // array of numbers
+    };
+
+    function loadState(){
+      try{
+        const s = JSON.parse(localStorage.getItem("lj_signal_state") || "{}");
+        if(typeof s.neon === "boolean") state.neon = s.neon;
+        if(typeof s.stars === "boolean") state.stars = s.stars;
+        if(typeof s.clouds === "boolean") state.clouds = s.clouds;
+        if(typeof s.haptic === "boolean") state.haptic = s.haptic;
+        if(Array.isArray(s.hist)) state.hist = s.hist.filter(x => isFinite(Number(x))).map(Number).slice(0, 20);
+        if(isFinite(Number(s.balance))) state.balance = Number(s.balance);
+      }catch{}
+    }
+    function saveState(){
+      localStorage.setItem("lj_signal_state", JSON.stringify({
+        neon: state.neon,
+        stars: state.stars,
+        clouds: state.clouds,
+        haptic: state.haptic,
+        hist: state.hist.slice(0, 20),
+        balance: state.balance
+      }));
+    }
+
+    function setBalance(n){
+      state.balance = Math.max(0, n);
+      const txt = fmtMoney(state.balance);
+      $("balance").textContent = txt;
+      $("bbBalance").textContent = txt;
+      saveState();
+    }
+
+    function addHist(mult){
+      const m = Number(mult);
+      if(!isFinite(m) || m <= 0) return;
+      state.hist.unshift(m);
+      state.hist = state.hist.slice(0, 12);
+      renderChips();
+      saveState();
+    }
+
+    /* =====================
+      Chips render
+    ===================== */
+    function renderChips(){
+      const chips = $("chips");
+      const arr = state.hist.length ? state.hist : [1.19, 6.42, 2.02, 1.25, 12.75, 1.07, 3.10, 1.33];
+      chips.innerHTML = arr.map((x,i) => {
+        const hot = i === 0 ? "hot" : "";
+        const dim = i > 5 ? "dim" : "";
+        return `<div class="chip ${hot} ${dim}">${Number(x).toFixed(2)}x</div>`;
+      }).join("");
+    }
+
+    /* =====================
+      Router
+    ===================== */
+    const routes = ["home","signals","stats","chat","settings"];
+    function setRoute(hash){
+      const r = (hash || "#home").replace("#","") || "home";
+      const route = routes.includes(r) ? r : "home";
+
+      routes.forEach(name => {
+        $("page-"+name).classList.toggle("active", name === route);
+      });
+
+      // page side effects
+      if(route === "stats") drawChart();
+      if(route === "signals") renderSignalsList();
+      if(route === "chat") ensureChat();
+
+      // close menu
+      closeSheet();
+    }
+
+    /* =====================
+      Sheet menu open/close
+    ===================== */
+    function openSheet(){
+      $("sheetOverlay").classList.add("on");
+    }
+    function closeSheet(){
+      $("sheetOverlay").classList.remove("on");
+    }
+
+    /* =====================
+      Character fallback
+    ===================== */
+    function ensureCharacter(){
+      const ch = $("character");
+      ch.onerror = () => {
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140">
+            <defs>
+              <linearGradient id="g" x1="0" x2="1">
+                <stop offset="0" stop-color="#8B00FF"/>
+                <stop offset="1" stop-color="#00FFFF"/>
+              </linearGradient>
+            </defs>
+            <circle cx="70" cy="70" r="60" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.16)" stroke-width="2"/>
+            <path d="M100 56c-14 0-28 6-38 14l-6 4-10-10-6 6 14 14-4 6c-6 10-10 24-10 38 14 0 28-4 38-10l6-4 14 14 6-6-10-10 4-6c8-10 14-24 14-38 0-2-2-4-4-4Z"
+              fill="url(#g)" opacity=".95"/>
+            <circle cx="86" cy="68" r="6" fill="#fff" opacity=".9"/>
+          </svg>`;
+        ch.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      };
+    }
+
+    /* =====================
+      Stars (twinkling)
+    ===================== */
+    const stars = {
+      enabled: true,
+      canvas: null, ctx: null,
+      w: 0, h: 0, dpr: 1,
+      arr: [],
+      t0: 0,
+      mx: 0, my: 0
+    };
+
+    function initStars(){
+      stars.canvas = $("stars");
+      stars.ctx = stars.canvas.getContext("2d", {alpha:true});
+
+      const onMove = (e) => {
+        stars.mx = (e.touches?.[0]?.clientX ?? e.clientX ?? 0);
+        stars.my = (e.touches?.[0]?.clientY ?? e.clientY ?? 0);
+      };
+      window.addEventListener("pointermove", onMove, {passive:true});
+      window.addEventListener("touchmove", onMove, {passive:true});
+
+      const resize = () => {
+        stars.dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        stars.w = window.innerWidth;
+        stars.h = window.innerHeight;
+        stars.canvas.width = Math.floor(stars.w * stars.dpr);
+        stars.canvas.height = Math.floor(stars.h * stars.dpr);
+        stars.canvas.style.width = stars.w + "px";
+        stars.canvas.style.height = stars.h + "px";
+        stars.ctx.setTransform(stars.dpr,0,0,stars.dpr,0,0);
+
+        const count = Math.floor((stars.w * stars.h) / 11500);
+        stars.arr = new Array(count).fill(0).map(() => ({
+          x: Math.random()*stars.w,
+          y: Math.random()*stars.h,
+          r: Math.random()*1.4 + 0.25,
+          a: Math.random()*0.55 + 0.20,
+          tw: Math.random()*0.8 + 0.2,
+          vx: (Math.random()-0.5)*0.05,
+          vy: (Math.random()-0.5)*0.05
+        }));
+      };
+      window.addEventListener("resize", resize, {passive:true});
+      resize();
+
+      stars.t0 = performance.now();
+      requestAnimationFrame(tickStars);
+    }
+
+    function tickStars(t){
+      const ctx = stars.ctx;
+      const w = stars.w, h = stars.h;
+      const dt = Math.min(32, t - stars.t0);
+      stars.t0 = t;
+
+      ctx.clearRect(0,0,w,h);
+      if(!stars.enabled){
+        requestAnimationFrame(tickStars);
+        return;
+      }
+
+      // parallax glow
+      const px = (stars.mx / w - 0.5) * 40;
+      const py = (stars.my / h - 0.5) * 30;
+
+      const fog = ctx.createRadialGradient(w*0.25+px, h*0.12+py, 10, w*0.35+px, h*0.18+py, Math.max(w,h));
+      fog.addColorStop(0, "rgba(139,0,255,.10)");
+      fog.addColorStop(0.5, "rgba(0,255,255,.06)");
+      fog.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fog;
+      ctx.fillRect(0,0,w,h);
+
+      for(const s of stars.arr){
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+
+        if(s.x < -10) s.x = w+10;
+        if(s.x > w+10) s.x = -10;
+        if(s.y < -10) s.y = h+10;
+        if(s.y > h+10) s.y = -10;
+
+        const tw = 0.6 + 0.4*Math.sin((t/700)*s.tw + s.x*0.01);
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(255,255,255,${s.a*tw})`;
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+        ctx.fill();
+      }
+
+      requestAnimationFrame(tickStars);
+    }
+
+    /* =====================
+      Sparks (click particles)
+    ===================== */
+    const sparks = {
+      canvas: null, ctx: null,
+      w: 0, h: 0, dpr: 1,
+      arr: [],
+      t0: 0,
+      enabled: true
+    };
+
+    function initSparks(){
+      sparks.canvas = $("sparks");
+      sparks.ctx = sparks.canvas.getContext("2d", {alpha:true});
+
+      const resize = () => {
+        sparks.dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        sparks.w = window.innerWidth;
+        sparks.h = window.innerHeight;
+        sparks.canvas.width = Math.floor(sparks.w * sparks.dpr);
+        sparks.canvas.height = Math.floor(sparks.h * sparks.dpr);
+        sparks.canvas.style.width = sparks.w + "px";
+        sparks.canvas.style.height = sparks.h + "px";
+        sparks.ctx.setTransform(sparks.dpr,0,0,sparks.dpr,0,0);
+      };
+      window.addEventListener("resize", resize, {passive:true});
+      resize();
+
+      sparks.t0 = performance.now();
+      requestAnimationFrame(tickSparks);
+    }
+
+    function burst(x,y, power=1){
+      if(!sparks.enabled) return;
+      const n = Math.floor(18 * power);
+      for(let i=0;i<n;i++){
+        const a = Math.random()*Math.PI*2;
+        const sp = (2 + Math.random()*5) * power;
+        sparks.arr.push({
+          x, y,
+          vx: Math.cos(a)*sp,
+          vy: Math.sin(a)*sp - 1.2*power,
+          life: 700 + Math.random()*450,
+          t: 0,
+          r: 1.2 + Math.random()*1.6,
+          c: Math.random() < 0.5 ? "rgba(139,0,255," : "rgba(0,255,255,"
+        });
+      }
+    }
+
+    function tickSparks(t){
+      const ctx = sparks.ctx;
+      const w = sparks.w, h = sparks.h;
+      const dt = Math.min(32, t - sparks.t0);
+      sparks.t0 = t;
+
+      ctx.clearRect(0,0,w,h);
+      if(!sparks.enabled){
+        requestAnimationFrame(tickSparks);
+        return;
+      }
+
+      const next = [];
+      for(const p of sparks.arr){
+        p.t += dt;
+        const k = p.t / p.life;
+        if(k >= 1) continue;
+
+        // physics
+        p.vy += 0.012 * dt;  // gravity
+        p.x += p.vx * (dt/16);
+        p.y += p.vy * (dt/16);
+
+        const alpha = (1 - k) * 0.9;
+        ctx.beginPath();
+        ctx.fillStyle = `${p.c}${alpha})`;
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+        ctx.fill();
+
+        next.push(p);
+      }
+      sparks.arr = next;
+
+      requestAnimationFrame(tickSparks);
+    }
+
+    /* =====================
+      Haptic (TG)
+    ===================== */
+    function haptic(kind="impact"){
+      if(!state.haptic) return;
+      const tg = window.Telegram?.WebApp;
+      const fb = tg?.HapticFeedback;
+      try{
+        if(!fb) return;
+        if(kind === "impact") fb.impactOccurred("light");
+        if(kind === "success") fb.notificationOccurred("success");
+        if(kind === "error") fb.notificationOccurred("error");
+      }catch{}
+    }
+
+    /* =====================
+      Status display
+    ===================== */
+    function setStatusUI(st){
+      const used = isFinite(st.used) ? st.used : 0;
+      const limit = isFinite(st.limit) ? st.limit : 0;
+      const rem = Math.max(0, limit - used);
+      const sub = st.sub ? "ON" : "OFF";
+
+      $("used").textContent = String(used);
+      $("remain").textContent = String(rem);
+      $("sub").textContent = sub;
+
+      $("infoUid").textContent = state.uid ? state.uid : "—";
+      $("infoLimit").textContent = String(limit);
+      $("infoUsed").textContent = String(used);
+      $("infoSub").textContent = sub;
+    }
+
+    async function refreshStatus(){
+      if(!state.uid){
+        setStatusUI({used:0, limit:0, sub:false});
+        return;
+      }
+      try{
+        const st = await apiGetStatus(state.uid);
+        setStatusUI(st);
+        toast("STATUS", st.sub ? "SUB ON" : "SUB OFF");
+      }catch{
+        const st = mockStatus();
+        setStatusUI(st);
+        toast("STATUS", "MOCK");
+      }
+    }
+
+    /* =====================
+      Get Signal
+    ===================== */
+    function showSignal(m){
+      const el = $("signalBig");
+      el.textContent = `${Number(m).toFixed(2)}x`;
+      el.classList.add("show");
+      // little animated number effect
+      el.animate(
+        [{transform:"translateY(6px) scale(.98)", opacity:.2},{transform:"translateY(0) scale(1)", opacity:1}],
+        {duration:240, easing:"cubic-bezier(.2,.9,.15,1)"}
+      );
+    }
+
+    async function getSignal(){
+      if(!state.uid){
+        toast("ID", "NO");
+        haptic("error");
+        return;
+      }
+
+      $("sigStatus").textContent = "LOAD";
+      const btn = $("btnSignal");
+      btn.disabled = true;
+
+      // sparks from button center
+      const rect = btn.getBoundingClientRect();
+      burst(rect.left + rect.width/2, rect.top + rect.height/2, 1.2);
+
+      try{
+        const m = await apiGetSignal(state.uid);
+        addHist(m);
+        showSignal(m);
+        $("sigStatus").textContent = "OK";
+        toast("SIGNAL", `${Number(m).toFixed(2)}x`);
+        haptic("success");
+      }catch{
+        const m = mockSignal();
+        addHist(m);
+        showSignal(m);
+        $("sigStatus").textContent = "MOCK";
+        toast("SIGNAL", `${Number(m).toFixed(2)}x`);
+        haptic("impact");
+      }finally{
+        btn.disabled = false;
+        setTimeout(()=> $("sigStatus").textContent = "READY", 900);
+        await refreshStatus();
+      }
+    }
+
+    /* =====================
+      Signals page list
+    ===================== */
+    function renderSignalsList(){
+      const box = $("signalsList");
+      const hist = state.hist.length ? state.hist.slice(0, 10) : [mockSignal(), mockSignal(), mockSignal(), mockSignal()];
+      box.innerHTML = hist.map((x,i) => `
+        <div class="item">
+          <div class="left">
+            <div class="tag">${i===0 ? "LAST" : "HISTORY"}</div>
+            <div class="x">${Number(x).toFixed(2)}x</div>
+          </div>
+          <button class="btn" data-ripple data-copy="${Number(x).toFixed(2)}x">COPY</button>
+        </div>
+      `).join("");
+
+      box.querySelectorAll("[data-copy]").forEach(b=>{
+        b.addEventListener("click", async ()=>{
+          const v = b.dataset.copy;
+          try{
+            await navigator.clipboard.writeText(v);
+            toast("COPY", v);
+            haptic("impact");
+          }catch{
+            toast("COPY", "FAIL");
+            haptic("error");
+          }
+        });
+      });
+
+      bindRipples();
+    }
+
+    /* =====================
+      Stats chart
+    ===================== */
+    function drawChart(){
+      const c = $("chart");
+      const ctx = c.getContext("2d");
+      const rect = c.getBoundingClientRect();
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      c.width = Math.floor(rect.width * dpr);
+      c.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+
+      const w = rect.width, h = rect.height;
+      ctx.clearRect(0,0,w,h);
+
+      // bg glow
+      const g = ctx.createRadialGradient(w*0.18, h*0.22, 10, w*0.4, h*0.3, w);
+      g.addColorStop(0, "rgba(139,0,255,.14)");
+      g.addColorStop(0.55, "rgba(0,255,255,.08)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0,0,w,h);
+
+      // data from history or mock
+      const base = (state.hist.length ? state.hist.slice(0, 18) : Array.from({length:18},()=>mockSignal())).slice().reverse();
+      const data = base.map(v => Number(v));
+
+      // grid lines
+      ctx.globalAlpha = .7;
+      ctx.strokeStyle = "rgba(255,255,255,.10)";
+      ctx.lineWidth = 1;
+      for(let i=1;i<=4;i++){
+        const y = (h/5)*i;
+        ctx.beginPath(); ctx.moveTo(10,y); ctx.lineTo(w-10,y); ctx.stroke();
+      }
+
+      const max = Math.max(...data, 6);
+      const min = 0.8;
+      const pad = 16;
+      const step = (w - pad*2) / (data.length - 1);
+
+      const grad = ctx.createLinearGradient(0,0,w,h);
+      grad.addColorStop(0, "rgba(139,0,255,.95)");
+      grad.addColorStop(1, "rgba(0,255,255,.75)");
+
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 3.2;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.shadowColor = "rgba(139,0,255,.35)";
+      ctx.shadowBlur = 16;
+
+      ctx.beginPath();
+      data.forEach((v,i) => {
+        const x = pad + i*step;
+        const y = h - pad - ((v - min) / (max - min)) * (h - pad*2);
+        if(i===0) ctx.moveTo(x,y);
+        else ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+
+      // points
+      ctx.shadowBlur = 0;
+      data.forEach((v,i) => {
+        const x = pad + i*step;
+        const y = h - pad - ((v - min) / (max - min)) * (h - pad*2);
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(255,255,255,.85)";
+        ctx.arc(x,y,2.2,0,Math.PI*2);
+        ctx.fill();
+      });
+
+      // stats list
+      const avg = data.reduce((a,b)=>a+b,0)/data.length;
+      const best = Math.max(...data);
+      const winRate = clamp(Math.round(55 + Math.random()*35), 0, 100);
+      $("statsList").innerHTML = `
+        <div class="item">
+          <div class="left"><div class="tag">AVG</div><div class="x">${avg.toFixed(2)}x</div></div>
+          <button class="btn" data-ripple>OK</button>
+        </div>
+        <div class="item">
+          <div class="left"><div class="tag">BEST</div><div class="x">${best.toFixed(2)}x</div></div>
+          <button class="btn" data-ripple>OK</button>
+        </div>
+        <div class="item">
+          <div class="left"><div class="tag">WIN</div><div class="x" style="background:none;color:rgba(0,255,123,.92)">${winRate}%</div></div>
+          <button class="btn" data-ripple>OK</button>
+        </div>
+      `;
+      bindRipples();
+    }
+
+    /* =====================
+      Chat mock (local)
+    ===================== */
+    function loadChat(){
+      try{
+        return JSON.parse(localStorage.getItem("lj_chat") || "[]").slice(-60);
+      }catch{
+        return [];
+      }
+    }
+    function saveChat(arr){
+      localStorage.setItem("lj_chat", JSON.stringify(arr.slice(-60)));
+    }
+    function ensureChat(){
+     
